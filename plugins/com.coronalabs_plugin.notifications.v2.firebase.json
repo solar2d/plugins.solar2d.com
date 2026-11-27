@@ -1,6 +1,6 @@
 {
     "ghAccount": "coronalabs",
-    "latest": "v26",
+    "latest": "v27",
     "plugin": "plugin.notifications.v2.firebase",
     "publisherId": "com.coronalabs",
     "supported": {
@@ -12,6 +12,13 @@
             "win32-sim"
         ],
         "2023.3693": [
+            "android",
+            "iphone",
+            "iphone-sim",
+            "mac-sim",
+            "win32-sim"
+        ],
+        "2026.3736": [
             "android",
             "iphone",
             "iphone-sim",

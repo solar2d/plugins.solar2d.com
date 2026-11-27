@@ -1575,7 +1575,7 @@
 }
 },
 "plugin.notifications.v2.firebase": {
-"r": "v26",
+"r": "v27",
 "v": {
 "2020.3569": [
 "android",
@@ -1585,6 +1585,13 @@
 "win32-sim"
 ],
 "2023.3693": [
+"android",
+"iphone",
+"iphone-sim",
+"mac-sim",
+"win32-sim"
+],
+"2026.3736": [
 "android",
 "iphone",
 "iphone-sim",
