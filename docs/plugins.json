@@ -2249,6 +2249,20 @@
 }
 }
 },
+"ai.togohq": {
+"plugin.togohq": {
+"r": "v1",
+"v": {
+"2026.3731": [
+"android",
+"iphone",
+"iphone-sim",
+"mac-sim",
+"win32-sim"
+]
+}
+}
+},
 "com.adbuddiz": {
 "plugin.adbuddiz": {
 "r": "v1",
