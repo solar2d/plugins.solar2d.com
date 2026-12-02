@@ -39,33 +39,84 @@ jobs:
         id: issue-parser
         with:
           template-path: ./new_plugin.yml
-      - run: |
-          if [ -z "${{ steps.issue-parser.outputs.issueparser_publisherId }}" ]
-          then
-            echo "Requires publisheriD"
+      - name: Validate request
+        id: validate
+        env:
+          # Never interpolate issue content directly into scripts: pass it via env.
+          PUBLISHER_ID: ${{ steps.issue-parser.outputs.issueparser_publisherId }}
+          PLUGIN_NAME: ${{ steps.issue-parser.outputs.issueparser_pluginName }}
+        run: |
+          valid='^[A-Za-z0-9._-]+$'
+          if [ -z "$PUBLISHER_ID" ]; then
+            echo "::error::Requires publisher Id"
             exit 1
           fi
-          if [ -z "${{ steps.issue-parser.outputs.issueparser_pluginName }}" ]
-          then
-            echo "Requires plugin name"
+          if [ -z "$PLUGIN_NAME" ]; then
+            echo "::error::Requires plugin name"
             exit 1
           fi
+          if ! [[ "$PUBLISHER_ID" =~ $valid ]]; then
+            echo "::error::Publisher Id may only contain letters, digits, '.', '_' and '-'"
+            exit 1
+          fi
+          if ! [[ "$PLUGIN_NAME" =~ $valid ]]; then
+            echo "::error::Plugin name may only contain letters, digits, '.', '_' and '-'"
+            exit 1
+          fi
+          echo "repo_name=${PUBLISHER_ID}-${PLUGIN_NAME}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/github-script@v6
+      - name: Create repo and add collaborator
+        uses: actions/github-script@v6
+        env:
+          REPO_NAME: ${{ steps.validate.outputs.repo_name }}
+          COLLABORATOR: ${{ github.event.issue.user.login }}
         with:
           github-token: ${{secrets.REPOS_PAT}}
           script: |
-            await github.rest.repos.createUsingTemplate({
-              template_owner: "solar2d",
-              template_repo: "plugin-template",
-              name: "${{ steps.issue-parser.outputs.issueparser_publisherId }}-${{ steps.issue-parser.outputs.issueparser_pluginName }}",
-              owner: "solar2d"
-            });
+            const owner = 'solar2d';
+            const repo = process.env.REPO_NAME;
+            const username = process.env.COLLABORATOR;
+            const errors = [];
 
-            await github.request('PUT /repos/solar2d/${{ steps.issue-parser.outputs.issueparser_publisherId }}-${{ steps.issue-parser.outputs.issueparser_pluginName }}/collaborators/${{ github.event.issue.user.login }}', {
-              permission: 'push'
-            })
+            try {
+              await github.rest.repos.createUsingTemplate({
+                template_owner: owner,
+                template_repo: 'plugin-template',
+                owner,
+                name: repo,
+              });
+              core.info(`Created repo ${owner}/${repo}`);
+            } catch (e) {
+              // 422 means the repo most likely already exists; check and carry on.
+              let exists = false;
+              try {
+                await github.rest.repos.get({ owner, repo });
+                exists = true;
+              } catch (_) {}
+              if (exists) {
+                core.warning(`Repo ${owner}/${repo} already exists, continuing: ${e.message}`);
+              } else {
+                core.error(`Failed to create repo ${owner}/${repo}: ${e.message}`);
+                errors.push(`create repo: ${e.message}`);
+              }
+            }
 
+            try {
+              await github.rest.repos.addCollaborator({
+                owner,
+                repo,
+                username,
+                permission: 'push',
+              });
+              core.info(`Added ${username} as collaborator to ${owner}/${repo}`);
+            } catch (e) {
+              core.error(`Failed to add ${username} as collaborator to ${owner}/${repo}: ${e.message}`);
+              errors.push(`add collaborator: ${e.message}`);
+            }
+
+            if (errors.length) {
+              core.setFailed(errors.join('\n'));
+            }
 
       - name: Close Issue
         uses: peter-evans/close-issue@v2
@@ -73,6 +124,5 @@ jobs:
           issue-number: ${{ github.event.issue.number }}
           comment: |
             Done!
-            
-            Created repo https://github.com/solar2d/${{ steps.issue-parser.outputs.issueparser_publisherId }}-${{ steps.issue-parser.outputs.issueparser_pluginName }}
 
+            Created repo https://github.com/solar2d/${{ steps.validate.outputs.repo_name }}
